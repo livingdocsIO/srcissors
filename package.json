@@ -23,7 +23,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git://github.com/livingdocsIO/srcissors.git"
+    "url": "git+https://github.com/livingdocsIO/srcissors.git"
   },
   "module": "srcissors.js",
   "peerDependencies": {
@@ -31,30 +31,6 @@
   },
   "engines": {
     "node": ">=22"
-  },
-  "release": {
-    "branches": [
-      {
-        "name": "main"
-      }
-    ],
-    "plugins": [
-      "@semantic-release/commit-analyzer",
-      "@semantic-release/release-notes-generator",
-      "@semantic-release/npm",
-      "@semantic-release/github",
-      [
-        "@semantic-release/git",
-        {
-          "assets": [
-            "srcissors.*",
-            "examples/srcissors.*",
-            "package.json"
-          ],
-          "message": "chore(release): ${nextRelease.version} [CI SKIP]\n\n${nextRelease.notes}"
-        }
-      ]
-    ]
   },
   "devDependencies": {
     "@web/test-runner": "latest",

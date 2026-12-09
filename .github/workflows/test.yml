@@ -1,0 +1,63 @@
+name: Test
+
+# A pull request from a fork runs as an untrusted job, without tokens or the
+# registry. Pull requests from branches of this repository run on the push;
+# their skipped pull_request job takes another name, because a skipped job
+# would pass the required check of the same name.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) && 'Lint' || 'Lint (on push)' }}
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: self-hosted
+    timeout-minutes: 15
+    steps:
+      - uses: livingdocsIO/actions/checkout@a1f1914c28a41eff6ac716e134b57efd6510d60e
+      - uses: livingdocsIO/actions/setup-node@a1f1914c28a41eff6ac716e134b57efd6510d60e
+        with: { node-version: 22 }
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+
+      # The eslint that drone's lint image ran; it is no devDependency here.
+      - name: ESLint
+        run: npx --yes eslint@9.35.0 .
+
+  test:
+    name: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) && 'Test' || 'Test (on push)' }}
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: self-hosted
+    timeout-minutes: 20
+    steps:
+      - uses: livingdocsIO/actions/checkout@a1f1914c28a41eff6ac716e134b57efd6510d60e
+
+      - name: Runner user
+        id: user
+        run: echo "id=$(id -u):$(id -g)" >> "$GITHUB_OUTPUT"
+
+      # The image brings the Chromium the tests run in; it runs as the
+      # runner's user so the workspace stays writable for the later steps.
+      - name: Test and build
+        uses: livingdocsIO/actions/container@a1f1914c28a41eff6ac716e134b57efd6510d60e
+        with:
+          image: livingdocs/editor-base:22
+          detach: false
+          volumes: .:/app
+          options: -w /app --user ${{ steps.user.outputs.id }}
+          env: |
+            HOME=/tmp
+            npm_config_cache=/tmp/.npm
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+            CHROMIUM_PATH=/usr/bin/chromium-browser
+          command: sh -c "npm install && npm run test:ci -s && npm run build -s"
